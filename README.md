@@ -49,3 +49,36 @@ Chạy `tools.reset` trước và `tools.report` sau mỗi kịch bản.
 ```bash
 docker compose down -v   # xoá toàn bộ dữ liệu
 ```
+
+
+## Chạy trên Windows (PowerShell)
+
+Các lệnh ở trên viết cho Git Bash. Nếu dùng PowerShell trong VS Code thì làm như sau.
+
+### Cài đặt lần đầu
+```powershell
+docker compose up -d
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+Copy-Item .env.example .env
+python -m common.check_infra
+```
+
+Nếu `Activate.ps1` báo lỗi chặn script, chạy một lần lệnh sau rồi kích hoạt lại:
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+```
+
+### Lưu ý
+- Docker Desktop phải đang chạy. Nếu không, `check_infra` sẽ đứng im.
+- Trên Windows, `localhost` thử IPv6 trước nên mỗi request chậm thêm khoảng 2 giây. Vì vậy code dùng `127.0.0.1`.
+- Request đầu tiên sau khi khởi động thường chậm hơn. Khi đo TC1 và TC3, nên gửi một request làm nóng rồi mới đo.
+- Trong Terminal của VS Code, chuột phải là dán. Muốn xóa màn hình thì dùng Ctrl + Shift + P → `Terminal: Clear`.
+
+### Chạy TC1–TC3 (chia Terminal làm 3 ô)
+| Kịch bản | Ô 1 | Ô 2 | Ô 3 |
+|---|---|---|---|
+| TC1 | `python -m finance.api` | `python -m academic.app` | `python -m tools.reset` → `python -m tools.send_batch sync 1` → `python -m tools.report` |
+| TC2 | Ctrl + C (tắt Finance) | `python -m academic.app` | `python -m tools.reset` → `python -m tools.send_batch sync 1` (nhận 503), sau đó bật lại Finance ở ô 1 rồi `python -m tools.report` |
+| TC3 | `python -m finance.consumer` | `python -m academic.app` | `python -m tools.reset` → `python -m tools.send_batch async 1` → `python -m tools.report` |
