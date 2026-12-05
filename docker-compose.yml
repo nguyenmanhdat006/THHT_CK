@@ -13,7 +13,7 @@ services:
   postgres:
     image: postgres:16
     container_name: tuition-postgres
-    ports: ["5432:5432"]
+    ports: ["${PG_PORT:-5432}:5432"]   # đổi cổng bằng PG_PORT trong .env
     environment:
       POSTGRES_USER: app
       POSTGRES_PASSWORD: app123

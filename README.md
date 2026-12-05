@@ -82,3 +82,34 @@ Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 | TC1 | `python -m finance.api` | `python -m academic.app` | `python -m tools.reset` → `python -m tools.send_batch sync 1` → `python -m tools.report` |
 | TC2 | Ctrl + C (tắt Finance) | `python -m academic.app` | `python -m tools.reset` → `python -m tools.send_batch sync 1` (nhận 503), sau đó bật lại Finance ở ô 1 rồi `python -m tools.report` |
 | TC3 | `python -m finance.consumer` | `python -m academic.app` | `python -m tools.reset` → `python -m tools.send_batch async 1` → `python -m tools.report` |
+
+### Chạy TC5 – khởi động lại RabbitMQ (chia Terminal làm 3 ô)
+| Kịch bản | Ô 1 | Ô 2 | Ô 3 |
+|---|---|---|---|
+| TC5 | Ctrl + C (tắt consumer, **phải tắt trước khi gửi**) | `python -m academic.app` | `python -m tools.reset` → `python -m tools.send_batch async 3` → kiểm tra queue → `docker restart tuition-rabbitmq` → chờ khoảng 20 giây → kiểm tra queue lần nữa → bật lại consumer ở ô 1 → `python -m tools.report` |
+
+Lệnh kiểm tra queue (chạy ở ô 3, trước và sau khi restart):
+```powershell
+docker exec tuition-rabbitmq rabbitmqctl list_queues name messages
+```
+
+Kết quả đúng: `finance.tuition 3` cả trước lẫn sau khi restart; bật consumer thì ô 1 in 3 dòng `[PROCESSED]`. Nếu lệnh báo node down thì chờ thêm 10 giây. Thông điệp còn nguyên nhờ đủ ba điều kiện: queue `durable`, message `delivery_mode=2`, dữ liệu RabbitMQ nằm trên volume `rabbitmq_data` với `hostname` cố định.
+
+### Kiểm tra chống trùng sau TC6
+Sau khi chạy lại consumer ở TC6 (consumer in `[DUPLICATE] ... redelivered=True`), chạy ở ô 3:
+```powershell
+python -m tools.report
+docker exec tuition-postgres psql -U app -d finance_db -c "SELECT request_id, amount FROM tuition_fees;"
+docker exec tuition-postgres psql -U app -d finance_db -c "SELECT event, redelivered, at FROM processing_log ORDER BY id;"
+```
+
+Kết quả đúng: report ghi `PROCESSED, DUPLICATE*`; `tuition_fees` chỉ có **1 dòng**; `processing_log` có 2 dòng `PROCESSED | f` rồi `DUPLICATE | t`. Lần giao lại bị chặn nhờ `request_id UUID NOT NULL UNIQUE` (db/init.sql) và `INSERT ... ON CONFLICT (request_id) DO NOTHING` (finance/service.py).
+
+### Lỗi thường gặp
+| Hiện tượng | Nguyên nhân | Cách xử lý |
+|---|---|---|
+| `password authentication failed for user "app"` | Máy đã cài PostgreSQL, chiếm cổng 5432 trước Docker | Trong `.env` đặt `PG_PORT=5433` rồi chạy `docker compose up -d` (docker-compose đọc cùng biến này) |
+| `Fatal error in launcher: Unable to create process` khi chạy pip | Thư mục `.venv` được chép từ máy khác | Xoá `.venv` rồi tạo lại bằng `python -m venv .venv` |
+| TC5: `list_queues` ra 0 | Consumer vẫn chạy và đã lấy hết message | Tắt consumer trước khi gửi |
+| TC6: chạy lại consumer vẫn `[CRASH]` | Biến `CRASH_AFTER_COMMIT` còn bật trong ô đó | `Remove-Item Env:CRASH_AFTER_COMMIT` hoặc mở ô mới |
+| Sửa `db/init.sql` nhưng bảng không đổi | Script chỉ chạy khi volume `pg_data` còn trống | `docker compose down -v` rồi `docker compose up -d` |
