@@ -1,2 +1,0 @@
-﻿request_id,mode,student_id,academic_status,http_status,sent_at,responded_at,received_at,processed_at,response_s,wait_s,process_s,finance_events
-be8a0e8b-30ba-4288-9ded-a64b2abdd58e,SYNC,SV001,SUCCESS,201,2026-12-04T08:45:44.658457+00:00,2026-12-04T08:45:44.744689+00:00,2026-12-04T08:45:44.706686+00:00,2026-12-04T08:45:44.728180+00:00,0.086,0.048,0.021,PROCESSED
